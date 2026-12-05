@@ -8,8 +8,26 @@ import 'package:puzzles_app/chess/chess_start_screen.dart';
 import 'package:puzzles_app/theme.dart';
 
 import 'chess_match_test.dart' show firstLegalMove;
+import 'chess_screen_test.dart' show kPhoneWindow;
 
 void main() {
+  // On a phone, like the screen test next door: left to itself flutter_test
+  // hands out a landscape window, and a menu laid out for one is not the menu
+  // anybody opens.
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
+        .implicitView!
+      ..physicalSize = kPhoneWindow
+      ..devicePixelRatio = 1;
+  });
+
+  tearDown(() {
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
+        .implicitView!
+      ..resetPhysicalSize()
+      ..resetDevicePixelRatio();
+  });
+
   Widget host(GameStore store) => MaterialApp(
         theme: actufreeTheme(Brightness.light),
         home: ChessStartScreen(store: store, chooser: firstLegalMove),

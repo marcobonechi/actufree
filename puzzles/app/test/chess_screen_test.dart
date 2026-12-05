@@ -9,7 +9,31 @@ import 'package:puzzles_app/theme.dart';
 
 import 'chess_match_test.dart' show HeldMove, firstLegalMove;
 
+/// A current phone, upright: what the board is laid out for unless a test
+/// says otherwise.
+const Size kPhoneWindow = Size(402, 874);
+
 void main() {
+  // The window flutter_test hands out by default is 800x600 — landscape, and
+  // wide enough that the board puts its players in a side panel. Left
+  // implicit, that quietly made this whole file a tablet test, promotion and
+  // checkmate and all, none of which are about layout and all of which happen
+  // mostly on a phone. The panel is worth testing; it is worth testing on
+  // purpose, which the layout group below does.
+  setUp(() {
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
+        .implicitView!
+      ..physicalSize = kPhoneWindow
+      ..devicePixelRatio = 1;
+  });
+
+  tearDown(() {
+    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
+        .implicitView!
+      ..resetPhysicalSize()
+      ..resetDevicePixelRatio();
+  });
+
   Widget host(
     ChessGame game, {
     GameStore? store,
@@ -188,7 +212,7 @@ void main() {
     // using — not at all. Each case then asserts which layout it got, so the
     // pair cannot quietly collapse into one again.
     for (final (String where, Size window, bool beside) in <(String, Size, bool)>[
-      ('stacked on a phone', Size(402, 874), false),
+      ('stacked on a phone', kPhoneWindow, false),
       ('beside the board on a tablet', Size(1112, 834), true),
     ]) {
       testWidgets('turns the far side around, $where', (tester) async {
@@ -239,7 +263,60 @@ void main() {
     expect(find.byKey(const ValueKey<String>('lead-black')), findsNothing);
   });
 
+  /// Plays [plies] moves, taking something whenever there is something to
+  /// take.
+  ///
+  /// A pile of captured men is the one thing the side panel has less room for
+  /// than the board does — 300 points against a board that may be 720 — and
+  /// hand-writing a line long enough to fill it would be a line nobody could
+  /// check. This asks the engine for one instead.
+  ChessGame capturesGalore(int plies) {
+    var game = ChessGame.newGame();
+    for (var i = 0; i < plies && !game.isOver; i++) {
+      final moves = game.position.legalMoves;
+      game = game.play(
+        moves.firstWhere((Move move) => move.isCapture, orElse: () => moves.first),
+      );
+    }
+    return game;
+  }
+
+  testWidgets('piles the taken men into the side panel without bursting it', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1112, 834);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final game = capturesGalore(60);
+    expect(game.capturedBy(PieceColor.white).length, greaterThan(6),
+        reason: 'a thin row would not be testing anything');
+
+    await tester.pumpWidget(host(game));
+    await tester.pumpAndSettle();
+
+    expect(tester.takeException(), isNull);
+    expect(find.byKey(const ValueKey<String>('player-white')), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('player-black')), findsOneWidget);
+  });
+
   group('layout', () {
+    testWidgets('a test that says nothing is playing on a phone', (
+      tester,
+    ) async {
+      // The guard on the setUp above. Everything in this file that does not
+      // ask for a window is making claims about the stacked layout, and would
+      // go on passing while saying something about the panel instead if this
+      // ever drifted back.
+      await tester.pumpWidget(host(ChessGame.newGame()));
+      await tester.pumpAndSettle();
+
+      final board = tester.getRect(find.byType(ChessBoardView));
+      final black =
+          tester.getRect(find.byKey(const ValueKey<String>('player-black')));
+      expect(black.bottom, lessThanOrEqualTo(board.top),
+          reason: 'the players are above and below, not beside');
+    });
+
     Future<void> openOn(WidgetTester tester, Size window) async {
       tester.view.physicalSize = window;
       tester.view.devicePixelRatio = 1;
