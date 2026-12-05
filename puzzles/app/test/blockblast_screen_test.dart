@@ -315,6 +315,9 @@ void main() {
       Size(402, 874), // a current phone
       Size(874, 402), // the same phone on its side
       Size(834, 1112), // a tablet
+      Size(1112, 834), // the same tablet on its side
+      Size(1032, 1376), // the big tablet
+      Size(507, 1112), // the tablet sharing its screen with another app
     ]) {
       testWidgets('fits ${size.width.toInt()}x${size.height.toInt()}', (
         tester,
@@ -335,8 +338,91 @@ void main() {
         final board = tester.getRect(find.byType(BlockBoardView));
         expect(board.width, closeTo(board.height, 0.01), reason: 'not square');
         expect(board.width, greaterThan(80));
+
+        // Wherever the tray ended up, a hand placing a piece in the bottom
+        // row has to be able to reach under the board without leaving the
+        // window — the piece rides above the finger, so the finger goes
+        // below the board's bottom edge.
+        final reach = board.bottom + kCarryLift * board.width / boardSize;
+        expect(
+          reach,
+          lessThanOrEqualTo(size.height),
+          reason: 'no room under the board for the hand placing a piece',
+        );
       });
     }
+
+    testWidgets('puts the tray under the board on an upright window', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(834, 1112);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(BlockGame.newGame(7)));
+
+      final board = tester.getRect(find.byType(BlockBoardView));
+      final tray = tester.getRect(find.byType(HandTray));
+      expect(tray.top, greaterThanOrEqualTo(board.bottom));
+    });
+
+    testWidgets('moves the tray beside the board when width is spare', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(1112, 834);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(BlockGame.newGame(7)));
+
+      final board = tester.getRect(find.byType(BlockBoardView));
+      final tray = tester.getRect(find.byType(HandTray));
+      expect(tray.left, greaterThanOrEqualTo(board.right));
+      // The reason for moving it: stacked, this window would ration the board
+      // by its height and leave most of the width empty.
+      expect(board.width, greaterThan(834 / 2));
+    });
+
+    testWidgets('the bottom row is still reachable with the tray beside', (
+      tester,
+    ) async {
+      // The layout that nearly broke this. A carried piece rides above the
+      // finger, so placing one in the last row puts the finger under the
+      // board — and with the tray moved out from under it, what used to be
+      // there is the edge of the window. A drag off the window is how the
+      // player says they have changed their mind, so the piece would go
+      // quietly back to the tray and the row would be unplayable.
+      tester.view.physicalSize = const Size(1112, 834);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      // Two pieces, so playing one does not empty the hand and have a fresh
+      // one dealt into the slot being checked.
+      final game = gameWith(
+        board: BlockBoard.empty(),
+        hand: <BlockPiece?>[BlockPiece(single, 1), BlockPiece(single, 2), null],
+      );
+      await tester.pumpWidget(host(game));
+      await dragTo(tester, 0, single, const Coord(boardSize - 1, 3));
+
+      expect(find.text('1'), findsOneWidget, reason: 'the cell it filled');
+      expect(
+        find.descendant(of: slot(0), matching: find.byType(CustomPaint)),
+        findsNothing,
+        reason: 'the piece left the tray',
+      );
+    });
+
+    testWidgets('a landscape tablet gets a bigger board than it used to', (
+      tester,
+    ) async {
+      // The old layout capped the board at 520 and spent the height on a tray
+      // under it, which left a landscape tablet with a board around 465.
+      tester.view.physicalSize = const Size(1112, 834);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(BlockGame.newGame(7)));
+
+      expect(tester.getSize(find.byType(BlockBoardView)).width,
+          greaterThan(520));
+    });
   });
 
   testWidgets('a piece dropped where it will not fit stays in the tray', (

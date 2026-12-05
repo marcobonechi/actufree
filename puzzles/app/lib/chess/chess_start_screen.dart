@@ -121,10 +121,8 @@ class _ChessStartScreenState extends State<ChessStartScreen> {
     return Scaffold(
       appBar: AppBar(title: const Text('Chess')),
       body: SafeArea(
-        child: Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 460),
-            child: ListView(
+        child: ReadingColumn(
+          child: ListView(
               shrinkWrap: true,
               padding: const EdgeInsets.all(24),
               children: <Widget>[
@@ -186,7 +184,6 @@ class _ChessStartScreenState extends State<ChessStartScreen> {
                     ),
                   ),
               ],
-            ),
           ),
         ),
       ),

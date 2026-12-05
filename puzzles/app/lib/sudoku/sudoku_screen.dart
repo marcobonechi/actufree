@@ -16,6 +16,13 @@ import 'sudoku_game.dart';
 /// to remove it.
 const bool kShowAutocomplete = true;
 
+/// How wide the digit pad is allowed to get.
+///
+/// Nine keys across, so this is around 50 points a key — comfortably over the
+/// 44 a fingertip needs, and close to what a phone gives them anyway. The pad
+/// is the same size on every screen because a thumb is.
+const double kNumberPadWidth = 460;
+
 /// The playing screen for one puzzle.
 class SudokuScreen extends StatefulWidget {
   /// Plays [puzzle], resuming from [resumeFrom] when there is a saved board.
@@ -155,15 +162,33 @@ class _SudokuScreenState extends State<SudokuScreen> with GameMusic {
           animation: _game,
           builder: (BuildContext context, _) => LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final board = Padding(
-                padding: const EdgeInsets.all(10),
-                child: SudokuBoardView(game: _game),
+              // Both halves are held to a size rather than left to fill the
+              // window. A grid spanning a 13-inch iPad is a reach rather than
+              // a glance, and nine digit keys stretched to 90 points each are
+              // big buttons with small numbers on them. Neither is better for
+              // the extra room, so the extra room goes to the margins.
+              final board = ConstrainedBox(
+                constraints: const BoxConstraints(
+                  maxWidth: PlaySpace.maxBoardSide,
+                  maxHeight: PlaySpace.maxBoardSide,
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(10),
+                  child: SudokuBoardView(game: _game),
+                ),
               );
-              final pad = NumberPad(
-                game: _game,
-                onHint: _onHint,
-                onAutocomplete: kShowAutocomplete ? _game.autocomplete : null,
+              final pad = ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: kNumberPadWidth),
+                child: NumberPad(
+                  game: _game,
+                  onHint: _onHint,
+                  onAutocomplete:
+                      kShowAutocomplete ? _game.autocomplete : null,
+                ),
               );
+              // Which way round the window is, and nothing else: the pad under
+              // the board wants height the window has not got whenever it is
+              // wider than it is tall, whatever its absolute size.
               if (constraints.maxWidth > constraints.maxHeight) {
                 return Row(
                   children: <Widget>[
@@ -175,7 +200,7 @@ class _SudokuScreenState extends State<SudokuScreen> with GameMusic {
               return Column(
                 children: <Widget>[
                   Flexible(child: Center(child: board)),
-                  pad,
+                  Center(child: pad),
                 ],
               );
             },

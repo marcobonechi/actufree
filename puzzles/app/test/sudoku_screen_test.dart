@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:puzzle_kit/puzzle_kit.dart';
 import 'package:puzzles_app/sudoku/board_view.dart';
+import 'package:puzzles_app/sudoku/number_pad.dart';
 import 'package:puzzles_app/sudoku/sudoku_screen.dart';
 import 'package:puzzles_app/theme.dart';
 import 'package:sudoku_engine/sudoku_engine.dart';
@@ -207,6 +208,44 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     });
+
+    Future<void> openOn(WidgetTester tester, Size window) async {
+      tester.view.physicalSize = window;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host());
+    }
+
+    testWidgets('a phone spends its whole width on the pad', (tester) async {
+      await openOn(tester, const Size(402, 874));
+      expect(tester.getSize(find.byType(NumberPad)).width, 402);
+    });
+
+    for (final size in <Size>[
+      Size(834, 1112), // a tablet
+      Size(1112, 834), // the same tablet on its side
+      Size(1032, 1376), // the big tablet
+    ]) {
+      testWidgets(
+        'holds the pad and the board to a size on '
+        '${size.width.toInt()}x${size.height.toInt()}',
+        (tester) async {
+          await openOn(tester, size);
+          expect(tester.takeException(), isNull);
+
+          // Nine keys stretched across a tablet are big buttons with small
+          // numbers on them, and a grid that spans one is a reach rather
+          // than a glance. Both stop growing; the window keeps the rest.
+          expect(
+            tester.getSize(find.byType(NumberPad)).width,
+            lessThanOrEqualTo(kNumberPadWidth),
+          );
+          final board = tester.getSize(find.byType(SudokuBoardView));
+          expect(board.width, lessThanOrEqualTo(PlaySpace.maxBoardSide));
+          expect(board.width, closeTo(board.height, 0.01));
+        },
+      );
+    }
   });
 
   group('save and resume', () {

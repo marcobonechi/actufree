@@ -347,7 +347,8 @@ class _BlockBlastScreenState extends State<BlockBlastScreen> with GameMusic {
             score: _game.score,
             child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final board = _boardSide(constraints);
+              final beside = PlaySpace.from(constraints).hasRoomBeside;
+              final board = _boardSide(constraints, beside: beside);
               return DragTarget<int>(
                 onWillAcceptWithDetails: (_) => true,
                 onMove: (DragTargetDetails<int> details) =>
@@ -366,29 +367,25 @@ class _BlockBlastScreenState extends State<BlockBlastScreen> with GameMusic {
                     _Header(game: _game, best: _best),
                     Expanded(
                       child: Center(
-                        child: SizedBox(
-                          width: board,
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: <Widget>[
-                              Semantics(
-                                label: 'Board',
-                                value: '${_game.state.board.filledCount} of '
-                                    '$cellCount squares filled',
-                                child: SizedBox(
-                                  key: _boardKey,
-                                  width: board,
-                                  height: board,
-                                  child: BlockBoardView(game: _game),
-                                ),
-                              ),
-                              SizedBox(height: board * 0.05),
-                              HandTray(
-                                game: _game,
-                                boardCellSize: board / boardSize,
-                                carryCorrection: _carryCorrection,
-                              ),
-                            ],
+                        child: _Play(
+                          beside: beside,
+                          side: board,
+                          board: Semantics(
+                            label: 'Board',
+                            value: '${_game.state.board.filledCount} of '
+                                '$cellCount squares filled',
+                            child: SizedBox(
+                              key: _boardKey,
+                              width: board,
+                              height: board,
+                              child: BlockBoardView(game: _game),
+                            ),
+                          ),
+                          tray: HandTray(
+                            game: _game,
+                            boardCellSize: board / boardSize,
+                            carryCorrection: _carryCorrection,
+                            axis: beside ? Axis.vertical : Axis.horizontal,
                           ),
                         ),
                       ),
@@ -406,18 +403,97 @@ class _BlockBlastScreenState extends State<BlockBlastScreen> with GameMusic {
 
   /// How wide the board can be.
   ///
-  /// The tray is five half-cells tall, so board and tray together want
-  /// `1 + 5/16` of the board's own width in height. Solving for the width that
-  /// fits keeps the whole thing on screen on a short phone in landscape rather
-  /// than overflowing the column.
-  static double _boardSide(BoxConstraints constraints) {
+  /// The tray is five half-cells across, so board and tray together want
+  /// `1 + 5/16` of the board's own side, plus the gap between them — down the
+  /// screen while the tray is under the board, and across it once the tray is
+  /// beside it. Solving for the side that fits keeps the whole thing on screen
+  /// rather than overflowing the column.
+  ///
+  /// Which of the two the tray is charged to is the whole reason for moving
+  /// it. Stacked, the board is rationed by the height; on a landscape tablet
+  /// that spends a dimension the window has not got and leaves half the width
+  /// empty. Turning the tray sideways swaps which one is being rationed.
+  static double _boardSide(BoxConstraints constraints, {required bool beside}) {
     const double trayShare = 5 / 16;
+    const double gapShare = 0.05;
+    const double withTray = 1 + trayShare + gapShare;
     const double padding = 24;
     const double headerHeight = 76;
-    final fromWidth = constraints.maxWidth - padding;
-    final fromHeight = (constraints.maxHeight - headerHeight - padding) /
-        (1 + trayShare + 0.05);
-    return max(80, min(min(fromWidth, fromHeight), 520));
+    final width = constraints.maxWidth - padding;
+    final height = constraints.maxHeight - headerHeight - padding;
+    final fromWidth = beside ? width / withTray : width;
+    final fromHeight = beside ? height / _withReach : height / withTray;
+    return max(80, min(min(fromWidth, fromHeight), PlaySpace.maxBoardSide));
+  }
+}
+
+/// How much room the hand placing a piece needs below the board, in cells.
+///
+/// A carried piece rides [kCarryLift] cells above the finger holding it, so
+/// placing one in the bottom row puts the finger that far below the board's
+/// bottom edge. Stacked, the tray is sitting there and the finger lands on it;
+/// beside, there is nothing under the board but the edge of the screen, and a
+/// drop into the last row would be a drag off the window — which reads as the
+/// player changing their mind, so the piece goes back to the tray.
+///
+/// A little over the lift rather than exactly it, so the finger lands inside
+/// that room rather than on its boundary.
+const double _reachBelow = kCarryLift + 0.3;
+
+/// What the board and the room below it want, as a share of the board's side.
+const double _withReach = 1 + _reachBelow / boardSize;
+
+/// The board and the hand it is played from, laid out whichever way fits.
+///
+/// Both arrangements are the same two children in the same order and differ
+/// only in direction, so neither the board nor the tray has to know which one
+/// it ended up in.
+class _Play extends StatelessWidget {
+  const _Play({
+    required this.beside,
+    required this.side,
+    required this.board,
+    required this.tray,
+  });
+
+  /// Whether the tray goes beside the board rather than under it.
+  final bool beside;
+
+  /// How wide the board is, which is what the gap is measured against.
+  final double side;
+
+  /// The board, already sized.
+  final Widget board;
+
+  /// The three pieces on offer.
+  final Widget tray;
+
+  @override
+  Widget build(BuildContext context) {
+    final gap = side * 0.05;
+    if (beside) {
+      // The empty box is the room a hand needs under the board — see
+      // [_reachBelow]. It is part of what gets centred, so the board sits a
+      // little above the middle and the space it needs is below it, which is
+      // where the stacked layout happens to put the tray.
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[board, SizedBox(width: gap), tray],
+          ),
+          SizedBox(height: side * _reachBelow / boardSize),
+        ],
+      );
+    }
+    return SizedBox(
+      width: side,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: <Widget>[board, SizedBox(height: gap), tray],
+      ),
+    );
   }
 }
 

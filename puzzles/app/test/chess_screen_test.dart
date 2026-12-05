@@ -216,6 +216,88 @@ void main() {
     expect(find.byKey(const ValueKey<String>('lead-black')), findsNothing);
   });
 
+  group('layout', () {
+    Future<void> openOn(WidgetTester tester, Size window) async {
+      tester.view.physicalSize = window;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(host(ChessGame.newGame()));
+      await tester.pumpAndSettle();
+    }
+
+    for (final size in <Size>[
+      Size(320, 568), // the smallest phone still worth supporting
+      Size(402, 874), // a current phone
+      Size(874, 402), // the same phone on its side
+      Size(834, 1112), // a tablet
+      Size(1112, 834), // the same tablet on its side
+      Size(507, 1112), // the tablet sharing its screen with another app
+    ]) {
+      testWidgets('fits ${size.width.toInt()}x${size.height.toInt()}', (
+        tester,
+      ) async {
+        await openOn(tester, size);
+
+        // An overflow is reported as an exception rather than a failure, so
+        // the board being on screen is not on its own enough to pass.
+        expect(tester.takeException(), isNull);
+        final board = tester.getRect(find.byType(ChessBoardView));
+        expect(board.width, closeTo(board.height, 0.01), reason: 'not square');
+        expect(board.width, greaterThan(120));
+        expect(find.byKey(const ValueKey<String>('player-white')),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey<String>('player-black')),
+            findsOneWidget);
+      });
+    }
+
+    testWidgets('stacks the players above and below on an upright window', (
+      tester,
+    ) async {
+      await openOn(tester, const Size(834, 1112));
+
+      final board = tester.getRect(find.byType(ChessBoardView));
+      final white = tester.getRect(
+        find.byKey(const ValueKey<String>('player-white')),
+      );
+      final black = tester.getRect(
+        find.byKey(const ValueKey<String>('player-black')),
+      );
+      expect(black.bottom, lessThanOrEqualTo(board.top), reason: 'above');
+      expect(white.top, greaterThanOrEqualTo(board.bottom), reason: 'below');
+    });
+
+    testWidgets('moves the players into a column beside the board', (
+      tester,
+    ) async {
+      await openOn(tester, const Size(1112, 834));
+
+      final board = tester.getRect(find.byType(ChessBoardView));
+      final white = tester.getRect(
+        find.byKey(const ValueKey<String>('player-white')),
+      );
+      final black = tester.getRect(
+        find.byKey(const ValueKey<String>('player-black')),
+      );
+      expect(white.left, greaterThanOrEqualTo(board.right));
+      expect(black.left, greaterThanOrEqualTo(board.right));
+      // Each still at their own end of the board, the way the stack has them.
+      expect(black.top, lessThan(white.top));
+      // And the point of the move: the board gets the height the two bars
+      // used to cost it, instead of the width that was going spare.
+      expect(board.width, greaterThan(560));
+    });
+
+    testWidgets('a tablet gets a bigger board than the old cap allowed', (
+      tester,
+    ) async {
+      // The board was capped at 560 whatever the screen was.
+      await openOn(tester, const Size(834, 1112));
+      expect(tester.getSize(find.byType(ChessBoardView)).width,
+          greaterThan(560));
+    });
+  });
+
   group('with a store', () {
     testWidgets('keeps the game as it is played, and drops it when it ends', (
       tester,

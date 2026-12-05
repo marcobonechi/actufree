@@ -27,6 +27,7 @@ class HandTray extends StatelessWidget {
     required this.game,
     required this.boardCellSize,
     required this.carryCorrection,
+    this.axis = Axis.horizontal,
     super.key,
   });
 
@@ -39,6 +40,12 @@ class HandTray extends StatelessWidget {
   /// How far a carried piece is from the square it has snapped to.
   final ValueListenable<Offset> carryCorrection;
 
+  /// Which way the three slots run.
+  ///
+  /// Under the board on a phone, and beside it when the window is wide enough
+  /// that stacking them is what was keeping the board small.
+  final Axis axis;
+
   /// How big one block of a piece is while it sits in the tray.
   double get trayCellSize => boardCellSize / 2;
 
@@ -48,9 +55,16 @@ class HandTray extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = blockPaletteOf(context);
+    // Sized across the axis only: laid out in a row the tray still spreads
+    // itself over the board's width, and laid out in a column it claims just
+    // the one slot of width it needs beside the board.
     return SizedBox(
-      height: slotSide,
-      child: Row(
+      width: axis == Axis.horizontal ? null : slotSide,
+      height: axis == Axis.horizontal ? slotSide : null,
+      child: Flex(
+        direction: axis,
+        mainAxisSize:
+            axis == Axis.horizontal ? MainAxisSize.max : MainAxisSize.min,
         mainAxisAlignment: MainAxisAlignment.spaceEvenly,
         children: <Widget>[
           for (var index = 0; index < handSize; index++)

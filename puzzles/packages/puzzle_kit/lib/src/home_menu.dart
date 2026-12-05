@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
+import 'layout.dart';
 import 'music_service.dart';
 import 'settings_controller.dart';
 import 'settings_screen.dart';
@@ -93,10 +94,8 @@ class _HomeMenuState extends State<HomeMenu> {
               ),
             ),
             Expanded(
-              child: Center(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 460),
-                  child: ListView(
+              child: ReadingColumn(
+                child: ListView(
                     shrinkWrap: true,
                     padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
                     children: <Widget>[
@@ -143,7 +142,6 @@ class _HomeMenuState extends State<HomeMenu> {
                           ),
                         ),
                     ],
-                  ),
                 ),
               ),
             ),

@@ -20,6 +20,13 @@ const String kChessSlot = 'current';
 /// How tall the bar above and below the board is.
 const double kPlayerBarHeight = 72;
 
+/// How wide the column beside the board is, on a window wide enough for one.
+///
+/// Fixed rather than a share of the window. It holds a name, a status line and
+/// a pile of captured pieces, and none of those are better for being stretched
+/// across a 13-inch iPad; width past this goes to the board instead.
+const double kSidePanelWidth = 300;
+
 /// The playing screen: one board, and either two people or one and the
 /// computer.
 class ChessScreen extends StatefulWidget {
@@ -317,29 +324,51 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
           animation: _match,
           builder: (BuildContext context, _) => LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final side = _boardSide(constraints);
+              final beside = PlaySpace.from(constraints).hasRoomBeside;
+              final side = _boardSide(constraints, beside: beside);
               // The player at the top of the screen is whoever is not at the
               // bottom, and who is at the bottom is what turning the board
               // around changes.
               final bottom = _match.nearSide;
+              final far = _PlayerBar(
+                match: _match,
+                color: bottom.opponent,
+                upsideDown: _match.facing,
+              );
+              final near = _PlayerBar(match: _match, color: bottom);
+              final board = SizedBox(
+                width: side,
+                height: side,
+                child: ChessBoardView(match: _match),
+              );
+              if (beside) {
+                // Pushed to the ends of the column, so the panel still keeps
+                // each player at their own end of the board: read it top to
+                // bottom and it says the same thing the stacked layout does.
+                return Center(
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      board,
+                      const SizedBox(width: 16),
+                      SizedBox(
+                        width: kSidePanelWidth,
+                        height: side,
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: <Widget>[far, near],
+                        ),
+                      ),
+                    ],
+                  ),
+                );
+              }
               return Center(
                 child: SizedBox(
                   width: side,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
-                    children: <Widget>[
-                      _PlayerBar(
-                        match: _match,
-                        color: bottom.opponent,
-                        upsideDown: _match.facing,
-                      ),
-                      SizedBox(
-                        width: side,
-                        height: side,
-                        child: ChessBoardView(match: _match),
-                      ),
-                      _PlayerBar(match: _match, color: bottom),
-                    ],
+                    children: <Widget>[far, board, near],
                   ),
                 ),
               );
@@ -352,15 +381,21 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
 
   /// How wide the board can be.
   ///
-  /// The two player bars are a fixed height, so the board takes whatever is
-  /// left of the shorter side. Capped, because a board wider than a hand can
-  /// reach across is worse on a tablet, not better.
-  static double _boardSide(BoxConstraints constraints) {
+  /// Stacked, the two player bars are a fixed height and the board takes
+  /// whatever is left of the shorter side. Beside the board they cost width
+  /// instead, which is the trade worth making on a landscape tablet: the bars
+  /// come out of the dimension there is plenty of, and the board gets the
+  /// whole height rather than the height less two bars.
+  ///
+  /// Capped either way, because a board wider than a hand can reach across is
+  /// worse on a tablet, not better.
+  static double _boardSide(BoxConstraints constraints, {required bool beside}) {
     const double padding = 16;
-    final fromWidth = constraints.maxWidth - padding;
+    final fromWidth =
+        constraints.maxWidth - padding - (beside ? kSidePanelWidth + 16 : 0);
     final fromHeight =
-        constraints.maxHeight - kPlayerBarHeight * 2 - padding;
-    return max(120, min(min(fromWidth, fromHeight), 560));
+        constraints.maxHeight - padding - (beside ? 0 : kPlayerBarHeight * 2);
+    return max(120, min(min(fromWidth, fromHeight), PlaySpace.maxBoardSide));
   }
 }
 
