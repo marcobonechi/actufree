@@ -56,6 +56,7 @@ class ChessBoardView extends StatelessWidget {
                   lastMove: match.lastMove,
                   checkedKing: match.checkedKing,
                   flipped: match.flipped,
+                  facing: match.facing,
                 ),
                 size: Size.square(constraints.maxWidth),
               ),
@@ -99,6 +100,7 @@ class _BoardPainter extends CustomPainter {
     required this.lastMove,
     required this.checkedKing,
     required this.flipped,
+    required this.facing,
   });
 
   final Position position;
@@ -108,6 +110,13 @@ class _BoardPainter extends CustomPainter {
   final Move? lastMove;
   final Square? checkedKing;
   final bool flipped;
+  final bool facing;
+
+  /// The side whose men are drawn upside down, or `null` when both sides are
+  /// read from the same end of the board.
+  PieceColor? get _upsideDown => facing
+      ? (flipped ? PieceColor.white : PieceColor.black)
+      : null;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -155,6 +164,7 @@ class _BoardPainter extends CustomPainter {
         piece,
         body: palette.body(piece.color),
         outline: palette.outline(piece.color),
+        upsideDown: piece.color == _upsideDown,
       );
     }
 
@@ -269,5 +279,6 @@ class _BoardPainter extends CustomPainter {
       !mapEquals(old.targets, targets) ||
       old.lastMove != lastMove ||
       old.checkedKing != checkedKing ||
-      old.flipped != flipped;
+      old.flipped != flipped ||
+      old.facing != facing;
 }

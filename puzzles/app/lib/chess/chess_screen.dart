@@ -115,31 +115,38 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
     _asking = true;
     final palette = chessPaletteOf(context);
     final color = _match.sideToMove;
+    // Four pieces to choose between, and in a face-to-face game the player
+    // choosing may be at the far end of the phone. The dialog turns with the
+    // pieces rather than making them lean over the board.
+    final upsideDown = _match.facing && color != _match.nearSide;
     final kind = await showDialog<PieceKind>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        key: const ValueKey<String>('promotion'),
-        title: const Text('Promote to'),
-        content: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (final kind in PieceKind.promotions)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 2),
-                child: IconButton(
-                  key: ValueKey<String>('promote-${kind.name}'),
-                  tooltip: kind.name,
-                  iconSize: 48,
-                  onPressed: () => Navigator.of(context).pop(kind),
-                  icon: PieceGlyph(
-                    piece: ChessPiece(color, kind),
-                    body: palette.body(color),
-                    outline: palette.outline(color),
-                    size: 44,
+      builder: (BuildContext context) => _Facing(
+        upsideDown: upsideDown,
+        child: AlertDialog(
+          key: const ValueKey<String>('promotion'),
+          title: const Text('Promote to'),
+          content: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              for (final kind in PieceKind.promotions)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 2),
+                  child: IconButton(
+                    key: ValueKey<String>('promote-${kind.name}'),
+                    tooltip: kind.name,
+                    iconSize: 48,
+                    onPressed: () => Navigator.of(context).pop(kind),
+                    icon: PieceGlyph(
+                      piece: ChessPiece(color, kind),
+                      body: palette.body(color),
+                      outline: palette.outline(color),
+                      size: 44,
+                    ),
                   ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -266,6 +273,16 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
             tooltip: 'Turn the board around',
             onPressed: _match.flip,
           ),
+          // Only with another person: nobody sits opposite the computer.
+          if (!widget.opponent.isComputer)
+            IconButton(
+              key: const ValueKey<String>('facing'),
+              icon: Icon(_match.facing ? Icons.flip : Icons.flip_outlined),
+              tooltip: _match.facing
+                  ? 'Point the pieces the same way'
+                  : 'Turn the far pieces around',
+              onPressed: _match.faceEachOther,
+            ),
           IconButton(
             key: const ValueKey<String>('undo'),
             icon: const Icon(Icons.undo),
@@ -291,15 +308,18 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
               // The player at the top of the screen is whoever is not at the
               // bottom, and who is at the bottom is what turning the board
               // around changes.
-              final bottom =
-                  _match.flipped ? PieceColor.black : PieceColor.white;
+              final bottom = _match.nearSide;
               return Center(
                 child: SizedBox(
                   width: side,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: <Widget>[
-                      _PlayerBar(match: _match, color: bottom.opponent),
+                      _PlayerBar(
+                        match: _match,
+                        color: bottom.opponent,
+                        upsideDown: _match.facing,
+                      ),
                       SizedBox(
                         width: side,
                         height: side,
@@ -331,6 +351,26 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
   }
 }
 
+/// Turns [child] on its head when [upsideDown], and leaves it alone
+/// otherwise.
+///
+/// A [RotatedBox] rather than a [Transform]: it turns the layout too, so the
+/// row of taken pieces still grows away from the edge it is pinned to, and a
+/// tap still lands on the thing the player opposite can see.
+class _Facing extends StatelessWidget {
+  const _Facing({required this.upsideDown, required this.child});
+
+  /// Whether to turn the child round.
+  final bool upsideDown;
+
+  /// What is being turned.
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      upsideDown ? RotatedBox(quarterTurns: 2, child: child) : child;
+}
+
 /// One side's row: whose turn it is, what they have taken, and how far ahead
 /// that leaves them.
 ///
@@ -338,10 +378,17 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
 /// colours — they are trophies, and a row of them in your own colour would
 /// read as pieces you had somehow acquired.
 class _PlayerBar extends StatelessWidget {
-  const _PlayerBar({required this.match, required this.color});
+  const _PlayerBar({
+    required this.match,
+    required this.color,
+    this.upsideDown = false,
+  });
 
   final ChessMatch match;
   final PieceColor color;
+
+  /// Whether this row belongs to the player sitting across the table.
+  final bool upsideDown;
 
   @override
   Widget build(BuildContext context) {
@@ -353,80 +400,83 @@ class _PlayerBar extends StatelessWidget {
     final inCheck = isTurn && match.position.inCheck;
     final isComputer = match.opponent.controls(color);
 
-    return SizedBox(
-      height: kPlayerBarHeight,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 6),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(12),
-            color: isTurn
-                ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
-                : Colors.transparent,
-          ),
-          child: Row(
-            children: <Widget>[
-              PieceGlyph(
-                piece: ChessPiece(color, PieceKind.king),
-                body: palette.body(color),
-                outline: palette.outline(color),
-                size: 30,
-              ),
-              const SizedBox(width: 8),
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: <Widget>[
-                  Text(
-                    color.label,
-                    key: ValueKey<String>('player-${color.name}'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: isTurn ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                  Text(
-                    _status(
-                      match,
-                      color,
-                      isTurn: isTurn,
-                      inCheck: inCheck,
-                      isComputer: isComputer,
-                    ),
-                    key: ValueKey<String>('status-${color.name}'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: inCheck
-                          ? palette.check
-                          : theme.colorScheme.onSurfaceVariant,
-                      fontWeight:
-                          inCheck ? FontWeight.w700 : FontWeight.w400,
-                    ),
-                  ),
-                ],
-              ),
-              const Spacer(),
-              Flexible(
-                child: _CapturedRow(
-                  taken: taken,
-                  color: color.opponent,
-                  palette: palette,
+    return _Facing(
+      upsideDown: upsideDown,
+      child: SizedBox(
+        height: kPlayerBarHeight,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              color: isTurn
+                  ? theme.colorScheme.primaryContainer.withValues(alpha: 0.55)
+                  : Colors.transparent,
+            ),
+            child: Row(
+              children: <Widget>[
+                PieceGlyph(
+                  piece: ChessPiece(color, PieceKind.king),
+                  body: palette.body(color),
+                  outline: palette.outline(color),
+                  size: 30,
                 ),
-              ),
-              if (lead > 0)
-                Padding(
-                  padding: const EdgeInsets.only(left: 6),
-                  child: Text(
-                    '+$lead',
-                    key: ValueKey<String>('lead-${color.name}'),
-                    style: tabularFigures(
-                      theme.textTheme.labelLarge?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
+                const SizedBox(width: 8),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: <Widget>[
+                    Text(
+                      color.label,
+                      key: ValueKey<String>('player-${color.name}'),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: isTurn ? FontWeight.w700 : FontWeight.w400,
+                      ),
+                    ),
+                    Text(
+                      _status(
+                        match,
+                        color,
+                        isTurn: isTurn,
+                        inCheck: inCheck,
+                        isComputer: isComputer,
+                      ),
+                      key: ValueKey<String>('status-${color.name}'),
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: inCheck
+                            ? palette.check
+                            : theme.colorScheme.onSurfaceVariant,
+                        fontWeight:
+                            inCheck ? FontWeight.w700 : FontWeight.w400,
+                      ),
+                    ),
+                  ],
+                ),
+                const Spacer(),
+                Flexible(
+                  child: _CapturedRow(
+                    taken: taken,
+                    color: color.opponent,
+                    palette: palette,
+                  ),
+                ),
+                if (lead > 0)
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: Text(
+                      '+$lead',
+                      key: ValueKey<String>('lead-${color.name}'),
+                      style: tabularFigures(
+                        theme.textTheme.labelLarge?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
+                        ),
                       ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -173,6 +173,35 @@ void main() {
         reason: 'Black moved, so it is White again');
   });
 
+  testWidgets('turns the far side around for two players facing each other', (
+    tester,
+  ) async {
+    await tester.pumpWidget(host(ChessGame.newGame()));
+    Finder barFor(PieceColor color) => find.ancestor(
+          of: find.byKey(ValueKey<String>('player-${color.name}')),
+          matching: find.byType(RotatedBox),
+        );
+    expect(barFor(PieceColor.black), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey<String>('facing')));
+    await tester.pumpAndSettle();
+
+    expect(barFor(PieceColor.black), findsOneWidget,
+        reason: 'Black is at the top, reading from the other side');
+    expect(barFor(PieceColor.white), findsNothing);
+
+    // The board itself has not moved: e2 is still e2.
+    await tapSquare(tester, 'e2');
+    await tapSquare(tester, 'e4');
+    expect(statusOf(tester, PieceColor.black), 'To move');
+
+    // Turning the board round takes the upside-down side with it.
+    await tester.tap(find.byKey(const ValueKey<String>('flip')));
+    await tester.pumpAndSettle();
+    expect(barFor(PieceColor.white), findsOneWidget);
+    expect(barFor(PieceColor.black), findsNothing);
+  });
+
   testWidgets('counts the material one side is up', (tester) async {
     await tester.pumpWidget(host(ChessGame.newGame()));
     await playLine(
@@ -252,6 +281,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(statusOf(tester, PieceColor.black), 'Easy');
       expect(statusOf(tester, PieceColor.white), 'To move');
+    });
+
+    testWidgets('offers nobody a seat opposite', (tester) async {
+      await tester.pumpWidget(host(ChessGame.newGame(), opponent: opponent));
+
+      expect(find.byKey(const ValueKey<String>('facing')), findsNothing);
     });
 
     testWidgets('undo takes back your move and its reply', (tester) async {

@@ -64,6 +64,7 @@ class ChessMatch extends ChangeNotifier {
   Square? _selected;
   PendingPromotion? _promoting;
   bool _flipped = false;
+  bool _facing = false;
   bool _thinking = false;
 
   /// Counts the times the game has been changed by something other than the
@@ -103,6 +104,16 @@ class ChessMatch extends ChangeNotifier {
 
   /// Whether the board is drawn from Black's side.
   bool get flipped => _flipped;
+
+  /// The side whose men stand at the bottom of the screen.
+  PieceColor get nearSide => _flipped ? PieceColor.black : PieceColor.white;
+
+  /// Whether the far side's men are drawn upside down.
+  ///
+  /// For two players sitting across a table rather than side by side: the one
+  /// opposite is reading the board from the other end of it, and their own
+  /// pieces being the right way up for them is what makes it their board too.
+  bool get facing => _facing;
 
   /// Whether the computer is working out its move.
   bool get isThinking => _thinking;
@@ -225,6 +236,17 @@ class ChessMatch extends ChangeNotifier {
   /// Turns the board around.
   void flip() {
     _flipped = !_flipped;
+    notifyListeners();
+  }
+
+  /// Turns the far side's men to face the player opposite, or back.
+  ///
+  /// Only the men turn, never the board: the squares, the files and the ranks
+  /// stay where they are, because a chess board's geometry is the one thing
+  /// both players have to agree about. This is the difference between two
+  /// people sitting shoulder to shoulder and two people facing each other.
+  void faceEachOther() {
+    _facing = !_facing;
     notifyListeners();
   }
 

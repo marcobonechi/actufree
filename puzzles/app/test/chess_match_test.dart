@@ -202,8 +202,25 @@ void main() {
     test('turns around', () {
       final match = ChessMatch(ChessGame.newGame());
       expect(match.flipped, isFalse);
+      expect(match.nearSide, PieceColor.white);
       match.flip();
       expect(match.flipped, isTrue);
+      expect(match.nearSide, PieceColor.black);
+    });
+
+    test('faces the far side the other way, without moving the board', () {
+      final match = ChessMatch(ChessGame.newGame());
+      expect(match.facing, isFalse);
+
+      match.faceEachOther();
+      expect(match.facing, isTrue);
+      expect(match.flipped, isFalse, reason: 'only the men turn');
+      tapAll(match, <String>['e2', 'e4']);
+      expect(match.game.notation, <String>['e4'],
+          reason: 'the squares are where they were');
+
+      match.faceEachOther();
+      expect(match.facing, isFalse);
     });
   });
 

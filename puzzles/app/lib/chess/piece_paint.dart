@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:chess_engine/chess_engine.dart';
 import 'package:flutter/material.dart';
 
@@ -24,6 +26,11 @@ const double kPieceInset = 0.06;
 /// piece on a light square and a black piece on a dark square are the two
 /// cases that decide whether a board can be read at a glance, and an outline
 /// settles both without tinting anything.
+///
+/// [upsideDown] stands the piece on its head, for the player sitting across
+/// the table: a rook turned round is still unmistakably a rook, but a crown
+/// below a plinth is not a crown, which is why the whole drawing turns rather
+/// than only the pieces that happen to look symmetrical.
 void paintPiece(
   Canvas canvas,
   Rect square,
@@ -31,6 +38,7 @@ void paintPiece(
   required Color body,
   required Color outline,
   double opacity = 1,
+  bool upsideDown = false,
 }) {
   final side = square.shortestSide * (1 - kPieceInset * 2);
   final origin = square.center - Offset(side / 2, side / 2);
@@ -41,7 +49,14 @@ void paintPiece(
     // place the piece's size is decided. Line widths scale with it, which is
     // what keeps a piece on a small board looking like the same drawing
     // rather than a heavier one.
-    ..scale(side)
+    ..scale(side);
+  if (upsideDown) {
+    canvas
+      ..translate(0.5, 0.5)
+      ..rotate(pi)
+      ..translate(-0.5, -0.5);
+  }
+  canvas
     ..drawPath(
       _pathFor(piece.kind),
       Paint()..color = body.withValues(alpha: body.a * opacity),
