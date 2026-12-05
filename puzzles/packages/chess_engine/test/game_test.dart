@@ -227,6 +227,30 @@ void main() {
       expect(loaded.opponent.human, PieceColor.white);
     });
 
+    test('carries which way the two of them were sitting', () async {
+      final store = GameStore(MemoryStore());
+      await store.save(
+        ChessSave(game: ChessGame.newGame(), facing: true),
+        slot: 'current',
+      );
+      final loaded =
+          await store.load('chess', ChessSave.fromJson, slot: 'current');
+      expect(loaded!.facing, isTrue);
+    });
+
+    test('a save that says nothing about it has them side by side', () {
+      final restored = ChessSave.fromJson(<String, Object?>{
+        'start': startingFen,
+        'moves': <String>['e2e4'],
+      });
+      expect(restored.facing, isFalse);
+      expect(
+        ChessSave(game: restored.game).toJson().containsKey('facing'),
+        isFalse,
+        reason: 'and it is not written back in',
+      );
+    });
+
     test('reads a save written before there was a computer', () {
       // No opponent field at all: the game between two people that it was.
       final restored = ChessSave.fromJson(<String, Object?>{

@@ -119,6 +119,27 @@ void main() {
       expect(statusOf(tester, PieceColor.black), 'Medium');
     });
 
+    testWidgets('sits the two of them down the way they were', (tester) async {
+      final store = GameStore(MemoryStore());
+      await store.save(
+        ChessSave(game: ChessGame.newGame(), facing: true),
+        slot: kChessSlot,
+      );
+      await tester.pumpWidget(host(store));
+      await tester.pumpAndSettle();
+      await tester.tap(choice('resume'));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey<String>('player-black')),
+          matching: find.byType(RotatedBox),
+        ),
+        findsOneWidget,
+        reason: 'the far side is still facing the player opposite',
+      );
+    });
+
     testWidgets('asks before throwing it away for a new one', (tester) async {
       await tester.pumpWidget(host(await storeWith(const Opponent.twoPlayers())));
       await tester.pumpAndSettle();

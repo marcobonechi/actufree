@@ -15,6 +15,7 @@ void main() {
     GameStore? store,
     Opponent opponent = const Opponent.twoPlayers(),
     MoveChooser chooser = firstLegalMove,
+    bool facing = false,
   }) =>
       MaterialApp(
         theme: actufreeTheme(Brightness.light),
@@ -23,6 +24,7 @@ void main() {
           store: store,
           opponent: opponent,
           chooser: chooser,
+          facing: facing,
         ),
       );
 
@@ -231,6 +233,37 @@ void main() {
       await playLine(tester, <String>['g2', 'g4', 'd8', 'h4']);
       expect(await store.has('chess', slot: kChessSlot), isFalse,
           reason: 'a finished game is not something to resume into');
+    });
+
+    testWidgets('remembers which way the two of them were sitting', (
+      tester,
+    ) async {
+      final store = GameStore(MemoryStore());
+      await tester.pumpWidget(host(ChessGame.newGame(), store: store));
+      await playLine(tester, <String>['e2', 'e4']);
+      expect(
+        (await store.load('chess', ChessSave.fromJson, slot: kChessSlot))!
+            .facing,
+        isFalse,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('facing')));
+      await tester.pumpAndSettle();
+      final saved =
+          await store.load('chess', ChessSave.fromJson, slot: kChessSlot);
+      expect(saved!.facing, isTrue,
+          reason: 'the button alone is worth writing the save for');
+
+      // And a game opened back up that way starts turned round.
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(host(saved.game, store: store, facing: true));
+      expect(
+        find.ancestor(
+          of: find.byKey(const ValueKey<String>('player-black')),
+          matching: find.byType(RotatedBox),
+        ),
+        findsOneWidget,
+      );
     });
 
     testWidgets('picks a resumed game up where it was left', (tester) async {

@@ -74,6 +74,7 @@ class _ChessStartScreenState extends State<ChessStartScreen> {
         builder: (BuildContext context) => ChessScreen(
           initial: save?.game ?? ChessGame.newGame(),
           opponent: save?.opponent ?? opponent ?? const Opponent.twoPlayers(),
+          facing: save?.facing ?? false,
           store: widget.store,
           chooser: widget.chooser,
         ),

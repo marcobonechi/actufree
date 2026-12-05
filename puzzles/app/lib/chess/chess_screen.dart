@@ -27,6 +27,7 @@ class ChessScreen extends StatefulWidget {
   const ChessScreen({
     required this.initial,
     this.opponent = const Opponent.twoPlayers(),
+    this.facing = false,
     this.store,
     this.chooser = chooseMoveOffThread,
     super.key,
@@ -37,6 +38,10 @@ class ChessScreen extends StatefulWidget {
 
   /// Who is playing the other side.
   final Opponent opponent;
+
+  /// Whether the two players were sitting across from each other, as a resumed
+  /// game remembers.
+  final bool facing;
 
   /// Where the game in progress is kept. Omitted in tests.
   final GameStore? store;
@@ -64,6 +69,10 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
     // playing. Against another person it starts the way a board starts, and
     // the flip button is there for turning it round.
     if (widget.opponent.human == PieceColor.black) _match.flip();
+    // Where the two of them are sitting outlasts the session the way the
+    // position does: nobody moves to the other side of the table because the
+    // app was shut.
+    if (widget.facing) _match.faceEachOther();
     // A resumed game can already be finished — the players may have shut the
     // app on the mating move rather than tapping through the dialog.
     if (_match.isOver) {
@@ -105,7 +114,11 @@ class _ChessScreenState extends State<ChessScreen> with GameMusic {
       return;
     }
     await store.save(
-      ChessSave(game: _match.game, opponent: widget.opponent),
+      ChessSave(
+        game: _match.game,
+        opponent: widget.opponent,
+        facing: _match.facing,
+      ),
       slot: kChessSlot,
     );
   }
