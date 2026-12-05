@@ -11,8 +11,11 @@ import 'package:puzzles_app/blockblast/piece_view.dart';
 import 'package:puzzles_app/theme.dart';
 
 import 'blockblast_controller_test.dart' show gameWith;
+import 'windows.dart';
 
 void main() {
+  playOn(kPhoneWindow);
+
   final single = BlockShape.fromRows(<String>['#']);
   final domino = BlockShape.fromRows(<String>['##']);
   final square = BlockShape.fromRows(<String>['##', '##']);
@@ -310,6 +313,20 @@ void main() {
   });
 
   group('layout', () {
+    testWidgets('a test that says nothing is playing on a phone', (
+      tester,
+    ) async {
+      // The guard on the playOn above. Everything in this file that does not
+      // ask for a window is making claims about the stacked layout, and would
+      // go on passing while describing the beside one if the default drifted.
+      await tester.pumpWidget(host(BlockGame.newGame(7)));
+
+      final board = tester.getRect(find.byType(BlockBoardView));
+      final tray = tester.getRect(find.byType(HandTray));
+      expect(tray.top, greaterThanOrEqualTo(board.bottom),
+          reason: 'the tray is under the board, not beside it');
+    });
+
     for (final size in <Size>[
       Size(320, 568), // the smallest phone still worth supporting
       Size(402, 874), // a current phone

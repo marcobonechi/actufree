@@ -6,8 +6,11 @@ import 'package:puzzles_app/sudoku/number_pad.dart';
 import 'package:puzzles_app/sudoku/sudoku_screen.dart';
 import 'package:puzzles_app/theme.dart';
 import 'package:sudoku_engine/sudoku_engine.dart';
+import 'windows.dart';
 
 void main() {
+  playOn(kPhoneWindow);
+
   // A fixed seed keeps these tests reading the same board every run.
   final SudokuPuzzle puzzle =
       const SudokuGenerator(2024).generate(Difficulty.easy);
@@ -185,6 +188,20 @@ void main() {
   });
 
   group('layout', () {
+    testWidgets('a test that says nothing is playing on a phone', (
+      tester,
+    ) async {
+      // The guard on the playOn above. Everything in this file that does not
+      // ask for a window is making claims about the stacked layout, and would
+      // go on passing while describing the beside one if the default drifted.
+      await tester.pumpWidget(host());
+
+      final board = tester.getRect(find.byType(SudokuBoardView));
+      final pad = tester.getRect(find.byType(NumberPad));
+      expect(pad.top, greaterThanOrEqualTo(board.bottom),
+          reason: 'the pad is under the board, not beside it');
+    });
+
     // These sizes exercise the two branches of the responsive layout. An
     // overflow in either one fails the test on its own.
     testWidgets('puts the board beside the pad in landscape', (tester) async {

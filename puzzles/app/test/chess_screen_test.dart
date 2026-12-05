@@ -8,31 +8,10 @@ import 'package:puzzles_app/chess/chess_screen.dart';
 import 'package:puzzles_app/theme.dart';
 
 import 'chess_match_test.dart' show HeldMove, firstLegalMove;
-
-/// A current phone, upright: what the board is laid out for unless a test
-/// says otherwise.
-const Size kPhoneWindow = Size(402, 874);
+import 'windows.dart';
 
 void main() {
-  // The window flutter_test hands out by default is 800x600 — landscape, and
-  // wide enough that the board puts its players in a side panel. Left
-  // implicit, that quietly made this whole file a tablet test, promotion and
-  // checkmate and all, none of which are about layout and all of which happen
-  // mostly on a phone. The panel is worth testing; it is worth testing on
-  // purpose, which the layout group below does.
-  setUp(() {
-    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
-        .implicitView!
-      ..physicalSize = kPhoneWindow
-      ..devicePixelRatio = 1;
-  });
-
-  tearDown(() {
-    TestWidgetsFlutterBinding.ensureInitialized().platformDispatcher
-        .implicitView!
-      ..resetPhysicalSize()
-      ..resetDevicePixelRatio();
-  });
+  playOn(kPhoneWindow);
 
   Widget host(
     ChessGame game, {
@@ -213,7 +192,7 @@ void main() {
     // pair cannot quietly collapse into one again.
     for (final (String where, Size window, bool beside) in <(String, Size, bool)>[
       ('stacked on a phone', kPhoneWindow, false),
-      ('beside the board on a tablet', Size(1112, 834), true),
+      ('beside the board on a tablet', kTabletWindow, true),
     ]) {
       testWidgets('turns the far side around, $where', (tester) async {
         tester.view.physicalSize = window;
@@ -284,7 +263,7 @@ void main() {
   testWidgets('piles the taken men into the side panel without bursting it', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(1112, 834);
+    tester.view.physicalSize = kTabletWindow;
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     final game = capturesGalore(60);
