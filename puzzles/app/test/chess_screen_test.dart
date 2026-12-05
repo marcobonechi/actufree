@@ -175,33 +175,56 @@ void main() {
         reason: 'Black moved, so it is White again');
   });
 
-  testWidgets('turns the far side around for two players facing each other', (
-    tester,
-  ) async {
-    await tester.pumpWidget(host(ChessGame.newGame()));
+  group('facing each other', () {
     Finder barFor(PieceColor color) => find.ancestor(
           of: find.byKey(ValueKey<String>('player-${color.name}')),
           matching: find.byType(RotatedBox),
         );
-    expect(barFor(PieceColor.black), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey<String>('facing')));
-    await tester.pumpAndSettle();
+    // Once per layout, with the window said out loud. The default test window
+    // is landscape and wide enough for the side panel, so a facing test that
+    // left the size alone would check the panel twice over and the stack —
+    // which is what a phone shows, and what two people round a phone are
+    // using — not at all. Each case then asserts which layout it got, so the
+    // pair cannot quietly collapse into one again.
+    for (final (String where, Size window, bool beside) in <(String, Size, bool)>[
+      ('stacked on a phone', Size(402, 874), false),
+      ('beside the board on a tablet', Size(1112, 834), true),
+    ]) {
+      testWidgets('turns the far side around, $where', (tester) async {
+        tester.view.physicalSize = window;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(host(ChessGame.newGame()));
+        await tester.pumpAndSettle();
+        expect(barFor(PieceColor.black), findsNothing);
 
-    expect(barFor(PieceColor.black), findsOneWidget,
-        reason: 'Black is at the top, reading from the other side');
-    expect(barFor(PieceColor.white), findsNothing);
+        await tester.tap(find.byKey(const ValueKey<String>('facing')));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
 
-    // The board itself has not moved: e2 is still e2.
-    await tapSquare(tester, 'e2');
-    await tapSquare(tester, 'e4');
-    expect(statusOf(tester, PieceColor.black), 'To move');
+        final board = tester.getRect(find.byType(ChessBoardView));
+        final black =
+            tester.getRect(find.byKey(const ValueKey<String>('player-black')));
+        expect(black.left > board.right, beside,
+            reason: 'this window was meant to lay out $where');
 
-    // Turning the board round takes the upside-down side with it.
-    await tester.tap(find.byKey(const ValueKey<String>('flip')));
-    await tester.pumpAndSettle();
-    expect(barFor(PieceColor.white), findsOneWidget);
-    expect(barFor(PieceColor.black), findsNothing);
+        expect(barFor(PieceColor.black), findsOneWidget,
+            reason: 'Black is at the far end, reading from the other side');
+        expect(barFor(PieceColor.white), findsNothing);
+
+        // The board itself has not moved: e2 is still e2.
+        await tapSquare(tester, 'e2');
+        await tapSquare(tester, 'e4');
+        expect(statusOf(tester, PieceColor.black), 'To move');
+
+        // Turning the board round takes the upside-down side with it.
+        await tester.tap(find.byKey(const ValueKey<String>('flip')));
+        await tester.pumpAndSettle();
+        expect(barFor(PieceColor.white), findsOneWidget);
+        expect(barFor(PieceColor.black), findsNothing);
+      });
+    }
   });
 
   testWidgets('counts the material one side is up', (tester) async {
